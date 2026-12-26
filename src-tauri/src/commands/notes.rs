@@ -19,7 +19,25 @@ pub fn list_notes(state: State<'_, AppState>) -> Result<Vec<Note>, String> {
 /// A new note without a workspace goes into the first workspace.
 /// Emits "notes-changed" so every open window reloads.
 #[tauri::command]
-pub fn save_note(mut note: Note, state: State<'_, AppState>, app: AppHandle) -> Result<Note, String> {
+pub fn save_note(
+    mut note: Note,
+    state: State<'_, AppState>,
+    app: AppHandle,
+) -> Result<Note, String> {
+    if !matches!(
+        note.note_type.as_str(),
+        "sticky" | "paper" | "parchment" | "task-list"
+    ) {
+        return Err("Choose a supported note style.".into());
+    }
+    if note.tags.len() > 20
+        || note
+            .tags
+            .iter()
+            .any(|tag| tag.trim().is_empty() || tag.chars().count() > 32)
+    {
+        return Err("Notes can have up to 20 category labels, each 32 characters or fewer.".into());
+    }
     let conn = db(&state)?;
     let now = now_iso();
     if note.completed && note.completed_at.is_none() {

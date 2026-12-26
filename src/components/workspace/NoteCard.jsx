@@ -19,13 +19,15 @@
  */
 import { NOTE_MIN } from '../../lib/constants.js';
 import { nudged } from '../../lib/nudge.js';
-import { stripTags } from '../../lib/noteUtils.js';
+import { parseTaskList, stripTags } from '../../lib/noteUtils.js';
 import { confirmAction } from '../../lib/dialogs.js';
 import PinIcon from '../ui/PinIcon.jsx';
 import PopupMenu from '../ui/PopupMenu.jsx';
 
 export default function NoteCard({ note, groupTitle, selected, onContextMenu, menuOpen, onToggleMenu, onEdit, onPinToggle, onUnpin, onComplete, onDelete, onNudge, onDragStart, onDragMove, onDragEnd }) {
   const title = note.title || 'Untitled';
+  const taskList = parseTaskList(note.checklist);
+  const isTaskList = note.noteType === 'task-list';
 
   const handleKeyDown = (event) => {
     if (event.target !== event.currentTarget) return;
@@ -40,7 +42,7 @@ export default function NoteCard({ note, groupTitle, selected, onContextMenu, me
 
   return (
     <article
-      className={`note-card ${note.pinned ? 'is-pinned' : ''} ${note.completed ? 'is-completed' : ''} ${selected ? 'is-selected' : ''}`}
+      className={`note-card note-type-${note.noteType || 'sticky'} ${note.pinned ? 'is-pinned' : ''} ${note.completed ? 'is-completed' : ''} ${selected ? 'is-selected' : ''}`}
       role="group"
       tabIndex={0}
       aria-label={`Note: ${title}. Enter to edit; arrow keys to move; Shift plus arrow keys to resize.`}
@@ -57,7 +59,23 @@ export default function NoteCard({ note, groupTitle, selected, onContextMenu, me
         {title}
         {note.completed && <span className="complete-label">Completed</span>}
       </div>
-      <div className="card-body">{stripTags(note.body).slice(0, 150)}</div>
+      {isTaskList ? (
+        <>
+          <div className="card-task-preview" aria-label="Task list preview">
+            {taskList.items.slice(0, 4).map((item, index) => (
+              <div className={`card-task-row ${item.done ? 'is-done' : ''}`} key={index}>
+                <span aria-hidden="true">{taskList.style === 'numbers' ? `${index + 1}.` : taskList.style === 'bullets' ? '•' : item.done ? '●' : taskList.style === 'radio' ? '○' : '□'}</span>
+                <span>{item.text || 'Untitled task'}</span>
+              </div>
+            ))}
+            {taskList.items.length > 4 && <span className="card-task-more">+{taskList.items.length - 4} more</span>}
+            {taskList.items.length === 0 && <span className="card-task-more">No tasks yet</span>}
+          </div>
+          {note.body && <div className="card-subtitle">{stripTags(note.body).slice(0, 160)}</div>}
+        </>
+      ) : (
+        <div className="card-body">{stripTags(note.body).slice(0, 150)}</div>
+      )}
       <div className="card-meta">
         {groupTitle && <span>↗ {groupTitle}</span>}
         {note.due && <span>◷ {note.due}</span>}

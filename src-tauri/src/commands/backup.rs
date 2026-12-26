@@ -59,7 +59,11 @@ fn validate_backup(backup: &BackupFile) -> Result<(), String> {
         validate_workspace(workspace)?;
         match workspace.id {
             Some(id) if workspace_ids.insert(id) => {}
-            _ => return Err("The backup contains missing or duplicate workspace identifiers.".into()),
+            _ => {
+                return Err(
+                    "The backup contains missing or duplicate workspace identifiers.".into(),
+                )
+            }
         }
     }
     let known_workspace = |id: Option<i64>| match id {
@@ -99,6 +103,15 @@ fn validate_backup(backup: &BackupFile) -> Result<(), String> {
             || !note.h.is_finite()
             || note.w < 1.0
             || note.h < 1.0
+            || !matches!(
+                note.note_type.as_str(),
+                "sticky" | "paper" | "parchment" | "task-list"
+            )
+            || note.tags.len() > 20
+            || note
+                .tags
+                .iter()
+                .any(|tag| tag.trim().is_empty() || tag.chars().count() > 32)
             || !matches!(
                 note.recurrence.as_deref(),
                 None | Some("daily" | "weekly" | "monthly" | "yearly")

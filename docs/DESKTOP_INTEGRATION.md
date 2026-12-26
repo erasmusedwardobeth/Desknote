@@ -8,7 +8,7 @@ The repository does not provide an independent widget-host executable or an OS s
 
 ## Linux layer behavior
 
-`desktop_layer.rs` selects a GTK window type hint. Unless `GDK_BACKEND` is already set, the app requests GTK's X11 backend (typically XWayland in a Wayland login). The default hint is `Desktop`; the code also requests keep-below, skip-taskbar, skip-pager, and all-workspace behavior. This is window-manager-specific. It does not use a portable Wayland protocol, and some environments may ignore the desktop hint or show the widget differently.
+`desktop_integration/` detects X11 or Wayland at runtime and reports the selected backend through `get_desktop_capabilities`. It does not force GTK's X11 backend. X11 uses a normal window type with keep-below/keep-above, skip-taskbar, skip-pager, and sticky-workspace hints. Wayland uses an ordinary toplevel and cannot promise global position, desktop-layer placement, or sticky workspaces. Compositor behavior remains platform-specific.
 
 Arrange mode temporarily changes the window to an interactive utility hint. The handle uses Tauri's native `startDragging` and `startResizeDragging` window-manager gestures; native move/resize events persist desktop geometry. Desktop and canvas coordinates are separate.
 

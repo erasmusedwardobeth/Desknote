@@ -10,6 +10,7 @@ import { useState } from 'react';
 import { setAutostart as saveAutostart } from '../../api/settings.js';
 import Modal from '../ui/Modal.jsx';
 import ModalHeader from '../ui/ModalHeader.jsx';
+import DesktopIntegrationStatus from './DesktopIntegrationStatus.jsx';
 import ShortcutList from './ShortcutList.jsx';
 
 export default function SettingsPanel({ autostart, setAutostart, onClose, onExport, onImport, onNotify, onQuit }) {
@@ -47,6 +48,7 @@ export default function SettingsPanel({ autostart, setAutostart, onClose, onExpo
         <h3>Keyboard</h3>
         <ShortcutList />
       </section>
+      <DesktopIntegrationStatus />
       <div className="editor-actions">
         <button className="danger" onClick={onQuit}>Quit Desknote</button>
         <span className="bar-spacer" />

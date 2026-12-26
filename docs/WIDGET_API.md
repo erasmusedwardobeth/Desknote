@@ -14,7 +14,7 @@ There is no network server. The widget-facing API is the local Tauri command/eve
 | Move or resize a pinned window | Tauri `Window.startDragging`, `Window.startResizeDragging` | Arrange handles request a native window-manager gesture; native window events persist desktop placement. |
 | Restore pinned windows | Startup query of `pinned_notes` | Reconstructs one window per persisted pinned note. |
 
-Frontend wrappers live in `src/api/notes.js`, `src/api/windows.js`, and `src/api/pinnedGeometry.js`. Window changes currently use the `notes-changed` event followed by a reload; there is no revision-based conflict protocol or dedicated subscription API.
+Frontend wrappers live in `src/api/notes.js` and `src/api/windows.js`. Pinned-note drag and resize are started through Tauri's native window APIs; backend capability information is available through `getDesktopCapabilities()`. Window changes currently use the `notes-changed` event followed by a reload; there is no revision-based conflict protocol or dedicated subscription API.
 
 ## Synchronization rules
 

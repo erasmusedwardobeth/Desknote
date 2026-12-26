@@ -18,8 +18,9 @@
 | The settings dialog                                | `components/settings/SettingsPanel.jsx`          |
 | The shortcut list shown in settings                | `components/settings/ShortcutList.jsx`           |
 | The pinned note on the desktop                     | `components/pinned/PinnedNoteWindow.jsx` + `styles/pinned.css` |
+| Native pinned-note drag and resize                 | `hooks/usePinnedWindowDrag.js` + `styles/pinned-interaction.css` |
 | Reusable pieces (dialog, "⋯" menu, toast, × button)| `components/ui/*.jsx`                            |
-| Mouse dragging / resizing / panning                | `hooks/useCanvasDrag.js`                         |
+| Workspace dragging / resizing / panning           | `hooks/useCanvasDrag.js`                         |
 | Zoom level and camera position                     | `hooks/useWorkspaceView.js`                      |
 | Keyboard shortcuts (Ctrl+N, Ctrl+D, Esc)           | `hooks/useWorkspaceShortcuts.js`                 |
 | Loading notes/regions + live updates               | `hooks/useBoardData.js`                          |
@@ -43,9 +44,9 @@
 | Saved zoom/pan, launch at login                    | `commands/settings.rs`          |
 | Export / restore backups                           | `commands/backup.rs`            |
 | Pinned windows, hide/show workspace, quit          | `window_manager.rs`             |
-| Arrange-mode pin movement and resizing             | `pinned_edit_mode.rs`, `pinned_geometry.rs` |
+| Native pinned-note movement and resizing          | `src/hooks/usePinnedWindowDrag.js`, `PinnedNoteWindow.jsx` |
 | Reminder notifications                             | `reminders.rs`                  |
-| Where pinned notes sit (desktop layer, survive Win+D) | `desktop_layer.rs` (per-OS code) |
+| Native desktop behavior and capabilities          | `desktop_integration/` (X11 and Wayland adapters) |
 | Pin/unpin as ONE operation (DB + window)           | `window_manager.rs` → `set_note_pinned` |
 | Which windows may use which Tauri features         | `../capabilities/default.json`  |
 

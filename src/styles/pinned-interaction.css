@@ -1,61 +1,43 @@
-/* pinned-interaction.css — arrange mode, resize handles and the in-window confirm of a pinned note.
+/* pinned-interaction.css — native resize handles and the in-window confirm of a pinned note.
    Imported directly by components/pinned/PinnedNoteWindow.jsx. */
 
-/* ARRANGE MODE: dashed outline + the header becomes a drag handle */
-.pinned-note-window.arranging {
-  outline: 2px dashed #547b5b;
-  outline-offset: -3px;
-}
-.pinned-note-header.arranging {
-  cursor: move;
+/* The header starts native move gestures; controls inside it remain clickable. */
+.pinned-note-header {
+  cursor: grab;
   touch-action: none;
   user-select: none;
 }
-.pinned-note-header .pinned-done {
-  padding: 4px 12px;
-  font-size: 12px;
-}
-.pinned-note-header .pin-arrange {
-  border: 0;
-  background: transparent;
-  color: #565a52;
-  width: 25px;
-  height: 22px;
-  border-radius: 6px;
-  cursor: pointer;
-  font-size: 15px;
-  line-height: 1;
-}
-.pinned-note-header .pin-arrange:hover {
-  background: #ffffff70;
+.pinned-note-header:active {
+  cursor: grabbing;
 }
 
-/* resize strips on the right and bottom edges plus a visible corner grip (arrange mode only) */
+/* Native resize strips on the right and bottom edges plus a corner grip. */
 .pinned-resize {
   position: absolute;
-  z-index: 5;
+  z-index: 20;
+  pointer-events: auto;
   touch-action: none;
   user-select: none;
 }
 .pinned-resize.right {
-  top: 38px;
+  top: 52px;
   right: 0;
   bottom: 14px;
-  width: 9px;
+  width: 8px;
   cursor: ew-resize;
 }
 .pinned-resize.bottom {
   left: 0;
   right: 14px;
   bottom: 0;
-  height: 9px;
+  height: 8px;
   cursor: ns-resize;
 }
 .pinned-resize.corner {
   right: 0;
   bottom: 0;
-  width: 18px;
-  height: 18px;
+  width: 16px;
+  height: 16px;
   cursor: nwse-resize;
   background: linear-gradient(
     135deg,

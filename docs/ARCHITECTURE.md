@@ -30,7 +30,7 @@ The Rust model uses a shared `Note` record with a validated `noteType` presentat
 
 ## Platform boundary
 
-`desktop_layer.rs` contains platform-specific window behavior. Linux uses GTK window hints intended for X11/XWayland. It currently forces GTK's X11 backend when `GDK_BACKEND` is unset. This is not a native Wayland protocol integration, and support depends on the compositor/window manager. Non-Linux builds currently use Tauri's always-on-top property as a fallback, not a true desktop-layer implementation. See [platform adapters](PLATFORM_ADAPTERS.md).
+`desktop_integration/` contains runtime-selected X11 and Wayland adapters behind a shared capability API. The app does not force XWayland. X11 uses normal GTK window hints for stacking and sticky workspaces; Wayland keeps ordinary xdg-toplevel windows and reports that global positioning and desktop-layer placement are unavailable. Non-Linux builds currently use Tauri's always-on-top property as a fallback, not a true desktop-layer implementation. See [platform adapters](PLATFORM_ADAPTERS.md).
 
 ## Data safety
 

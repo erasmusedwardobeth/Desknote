@@ -1,7 +1,16 @@
 # Desknote Implementation Status
 
-**Updated:** 2026-11-05
+**Updated:** 2026-11-10
 **Status:** Existing implementation extended; desktop integration remains partially verified
+
+## Follow-up implementation and verification (2026-11-10)
+
+- Added nested, style-aware task lists (checkbox, radio, bullets, ordered numbers) with a short subtitle and legacy checklist compatibility. The pinned view now prioritizes tasks and wraps task/title text; first-pin window dimensions are estimated from content and capped to the primary monitor.
+- Pinned arrange handles now use Tauri's native window-manager drag and resize gestures instead of a stream of programmatic geometry updates. Geometry events persist the resulting desktop position and size.
+- Added note categories to the shared model, an additive SQLite migration, JSON backup compatibility, category editing, category search, and a category filter in Layers. The inspector now shows and toggles nested tasks using the selected list style.
+- Verification: `npm test` passed (58 tests); `npm run build` passed; `CARGO_TARGET_DIR=/tmp/desknote-target cargo test --manifest-path src-tauri/Cargo.toml` passed (3 Rust tests, including category-tag insert/update and legacy migration coverage).
+- A bounded `npm run tauri dev` session compiled and ran the Tauri binary with isolated XDG data/config/cache paths; its isolated SQLite database passed `PRAGMA integrity_check`. The session was stopped by the 25-second timeout. The desktop automation surface exposed no native app window, so visual interaction, pin movement/resizing, taskbar/layering, and content-fit behavior remain unverified in the compositor.
+- No distribution package was built during this follow-up; package generation is deferred until the UI and behavior are accepted.
 
 ## Current repository-onboarding update (2026-11-05)
 

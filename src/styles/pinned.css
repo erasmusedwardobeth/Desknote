@@ -6,7 +6,7 @@
   height: 100%;
   min-width: 250px;
   min-height: 180px;
-  overflow: hidden;
+  /* overflow: hidden; */
   padding: 0 16px 13px;
   border: 1px solid rgb(45 48 37 / 16%);
   border-radius: 14px;
@@ -19,8 +19,45 @@
   user-select: text;
   isolation: isolate;
 }
+
+.pinned-note-window.note-type-paper {
+  border-radius: 3px;
+}
+
+.pinned-note-window.note-type-parchment {
+  border: 9px double #77552caa;
+  border-radius: 25px / 13px;
+  background-image:
+    radial-gradient(ellipse at 13% 18%, #8b552333 0 2%, transparent 25%),
+    radial-gradient(ellipse at 83% 73%, #6f452833 0 3%, transparent 28%),
+    linear-gradient(95deg,
+      #8b5e2b24,
+      transparent 12%,
+      #fff6d433 48%,
+      #7c4c251f 92%);
+  box-shadow:
+    0 10px 24px #39291635,
+    0 0 0 3px #d0aa6980 inset;
+}
+
+.pinned-note-window.note-type-parchment .pinned-note-header {
+  border-color: #77552c66;
+}
+
+.pinned-note-window.note-type-parchment .pinned-note-title,
+.pinned-note-window.note-type-parchment .pinned-note-body {
+  color: #49351f;
+  font-family: Georgia, serif;
+}
+
+.pinned-note-window.note-type-task-list {
+  border-radius: 10px;
+  border-left: 5px solid #63806c;
+}
+
 .pinned-note-header {
   min-height: 42px;
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
   gap: 7px;
@@ -29,19 +66,22 @@
   user-select: none;
   border-bottom: 1px solid rgb(36 39 26 / 12%);
 }
+
 .pinned-note-header:active {
   cursor: grabbing;
 }
+
 .pinned-note-title {
   font-weight: 750;
   font-size: 13px;
   letter-spacing: 0.01em;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
   flex: 1;
   min-width: 0;
 }
+
 .pinned-note-window button.pin-toggle,
 .pinned-note-window .note-ellipsis {
   flex: 0 0 auto;
@@ -56,14 +96,17 @@
   color: #565a52;
   cursor: pointer;
 }
+
 .pinned-note-window .note-ellipsis {
   font-size: 21px;
   line-height: 1;
 }
+
 .pinned-note-window button.pin-toggle:hover,
 .pinned-note-window .note-ellipsis:hover {
   background: rgb(255 255 255 / 48%);
 }
+
 .pinned-note-body {
   overflow: auto;
   flex: 1;
@@ -74,33 +117,79 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+.pinned-note-description {
+  margin: 0 0 7px;
+  color: #777c73;
+  font-size: 11px;
+  line-height: 1.4;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.pinned-note-body.is-task-list { display: flex; flex-direction: column; gap: 8px; }
+.pinned-note-body.is-task-list .pinned-checklist { flex: 0 0 auto; font-size: 14px; }
+.pinned-note-body.is-task-list .pinned-note-description { margin: auto 0 0; padding-top: 6px; }
+
 .pinned-checklist {
   list-style: none;
-  padding: 9px 0 0;
+  padding: 0;
   margin: 0;
   font-size: 12px;
 }
-.pinned-checklist li {
-  padding: 3px 0;
-}
-.pinned-checklist li.done {
-  text-decoration: line-through;
-  color: #7e8379;
-}
-.pinned-checklist label {
+
+.pinned-task-item { min-width: 0; padding: 3px 0; }
+.pinned-task-row {
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  cursor: pointer;
+  min-width: 0;
 }
-.pinned-checklist input {
-  margin: 3px 0 0;
+.pinned-task-row > span { min-width: 0; overflow-wrap: anywhere; }
+.pinned-task-item.done > .pinned-task-row > span {
+  color: #7e8379;
+  text-decoration: line-through;
+}
+
+.pinned-task-row input {
+  flex: 0 0 auto;
+  margin: 4px 0 0;
   accent-color: #547b5b;
 }
-.pinned-checklist li.done span {
-  text-decoration: line-through;
-  color: #7e8379;
+.pinned-checklist .pinned-checklist {
+  margin: 3px 0 0 12px;
+  padding-left: 13px;
+  border-left: 1px solid rgb(68 77 62 / 20%);
 }
+.pinned-task-marker {
+  flex: 0 0 22px;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: #596958;
+  font: inherit;
+  cursor: pointer;
+}
+.task-style-numbers > .pinned-task-item > .pinned-task-row .pinned-task-marker { font-size: 11px; }
+.task-style-bullets > .pinned-task-item > .pinned-task-row .pinned-task-marker { font-size: 18px; }
+.pinned-task-marker:focus-visible { outline: 2px solid #547b5b; border-radius: 3px; }
+.pinned-task-item input[type='radio'] { accent-color: #547b5b; }
+.pinned-note-body:not(.is-task-list) .pinned-checklist { margin-top: 8px; }
+.pinned-note-body:not(.is-task-list) .pinned-checklist li { padding: 3px 0; }
+.pinned-note-body:not(.is-task-list) .pinned-task-row > span { font-size: 12px; }
+.pinned-note-description.task-subtitle { color: #8a8e85; font-size: 10px; }
+.pinned-task-item > .pinned-task-row,
+.pinned-task-item > .pinned-checklist { max-width: 100%; }
+.pinned-note-body .pinned-checklist { white-space: normal; }
+.pinned-note-body .pinned-checklist .pinned-task-row > span { overflow-wrap: anywhere; }
+.pinned-note-body .pinned-checklist input { cursor: pointer; }
+.pinned-note-header .pinned-note-title { flex: 1 1 auto; }
+.pinned-resize.right { top: 52px; }
+.pinned-note-window.note-type-task-list .pinned-note-body { font-size: 14px; }
+.pinned-note-window.note-type-task-list .pinned-note-description { border-top: 1px solid rgb(36 39 26 / 10%); }
+.pinned-note-window.note-type-task-list .pinned-note-footer { flex: 0 0 auto; }
+.pinned-note-body .pinned-note-description { flex: 0 0 auto; }
+.pinned-note-body .pinned-checklist ol,
+.pinned-note-body .pinned-checklist ul { min-width: 0; }
+
 .pinned-note-footer {
   min-height: 24px;
   display: flex;
@@ -112,15 +201,18 @@
   font-size: 10px;
   color: rgb(55 59 49 / 70%);
 }
+
 .pinned-note-menu {
   top: 38px;
   right: 8px;
 }
+
 .pinned-note-loading {
   margin: auto;
   font-size: 12px;
   color: #555;
 }
+
 .note-toast {
   position: absolute;
   left: 8px;
@@ -133,9 +225,11 @@
   font-size: 11px;
   z-index: 10;
 }
+
 .pinned-note-window .editor {
   box-shadow: none;
 }
+
 .pinned-note-resize-handle {
   position: absolute;
   z-index: 5;
@@ -146,24 +240,24 @@
   padding: 0;
   border: 0;
   border-radius: 0 0 11px 0;
-  background: linear-gradient(
-    135deg,
-    transparent 45%,
-    rgb(55 59 49 / 35%) 47%,
-    rgb(55 59 49 / 35%) 53%,
-    transparent 55%,
-    transparent 64%,
-    rgb(55 59 49 / 35%) 66%,
-    rgb(55 59 49 / 35%) 72%,
-    transparent 74%
-  );
+  background: linear-gradient(135deg,
+      transparent 45%,
+      rgb(55 59 49 / 35%) 47%,
+      rgb(55 59 49 / 35%) 53%,
+      transparent 55%,
+      transparent 64%,
+      rgb(55 59 49 / 35%) 66%,
+      rgb(55 59 49 / 35%) 72%,
+      transparent 74%);
   cursor: nwse-resize;
   touch-action: none;
   opacity: 0.75;
 }
+
 .pinned-note-resize-handle:hover {
   opacity: 1;
 }
+
 .pinned-note-header .pin-toggle {
   position: static;
   background: transparent;

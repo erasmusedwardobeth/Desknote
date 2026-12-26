@@ -43,6 +43,7 @@ function RenameInput({ initial, onCommit, onCancel }) {
 export default function LeftPanel({
   tree, expanded, onToggleExpand, activeWorkspaceId, selection, query, onQuery, searchRef,
   renamingId, onRenameCommit, onRenameCancel, onSelectNode, onStartRename, onContextMenuNode, onCreateWorkspace,
+  tags = [], selectedTag = '', onSelectTag = () => {},
 }) {
   const rows = flattenVisible(tree, expanded);
   const [focusedId, setFocusedId] = useState(null);
@@ -82,6 +83,14 @@ export default function LeftPanel({
         <span className="sr-only">Search workspaces and notes</span>
         <input ref={searchRef} className="tree-search" value={query} onChange={(event) => onQuery(event.target.value)} placeholder="Search…  (Ctrl+F)" />
       </label>
+      <section className="tag-filters" aria-label="Filter notes by category">
+        <div className="tree-section-label">CATEGORIES</div>
+        <div className="tag-filter-list">
+          <button type="button" className={!selectedTag ? 'active' : ''} aria-pressed={!selectedTag} onClick={() => onSelectTag('')}>All notes</button>
+          {tags.map((tag) => <button key={tag} type="button" className={selectedTag === tag ? 'active' : ''} aria-pressed={selectedTag === tag} onClick={() => onSelectTag(selectedTag === tag ? '' : tag)}>{tag}</button>)}
+          {!tags.length && <span className="tag-filter-empty">Add categories to a note to filter them here.</span>}
+        </div>
+      </section>
       <div className="tree-scroll" role="tree" ref={listRef} onKeyDown={onKeyDown}>
         {rows.map(({ node, depth }) => {
           const hasChildren = node.children.length > 0;

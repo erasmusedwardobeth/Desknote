@@ -8,7 +8,7 @@
 //! Frontend wrappers: src/api/windows.js
 
 use crate::database::note_by_id;
-use crate::desktop_layer;
+use crate::desktop_integration;
 use crate::models::Note;
 use crate::state::{db, AppState};
 use crate::util::now_iso;
@@ -17,6 +17,91 @@ use tauri::{
     AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, State, WebviewUrl,
     WebviewWindowBuilder, WindowEvent,
 };
+
+fn wrapped_lines(text: &str, chars_per_line: usize) -> usize {
+    text.lines()
+        .map(|line| {
+            let count = line.chars().count();
+            if count == 0 {
+                1
+            } else {
+                (count + chars_per_line - 1) / chars_per_line
+            }
+        })
+        .sum::<usize>()
+        .max(1)
+}
+
+fn task_lines(value: &serde_json::Value, chars_per_line: usize, depth: usize) -> usize {
+    let Some(items) = value
+        .as_array()
+        .or_else(|| value.get("items").and_then(|items| items.as_array()))
+    else {
+        return 0;
+    };
+    items
+        .iter()
+        .map(|item| {
+            let text = item
+                .get("text")
+                .and_then(|value| value.as_str())
+                .unwrap_or("");
+            let available = chars_per_line.saturating_sub(depth * 2).max(18);
+            let own_lines = wrapped_lines(text, available);
+            let child_lines = item
+                .get("children")
+                .map(|children| task_lines(children, chars_per_line, depth + 1))
+                .unwrap_or(0);
+            own_lines + child_lines
+        })
+        .sum()
+}
+
+/// First pin gets a useful content-sized window; a user-resized desktop size takes precedence.
+fn pinned_size(app: &AppHandle, note: &Note) -> (f64, f64) {
+    let monitor = app.primary_monitor().ok().flatten();
+    let (monitor_width, monitor_height) = monitor
+        .as_ref()
+        .map(|monitor| {
+            let scale = monitor.scale_factor().max(1.0);
+            (
+                monitor.size().width as f64 / scale,
+                monitor.size().height as f64 / scale,
+            )
+        })
+        .unwrap_or((1440.0, 900.0));
+
+    let task_note = note.note_type == "task-list";
+    let default_width = if task_note { 440.0 } else { 380.0 };
+    let max_width = (monitor_width * 0.72).max(300.0);
+    let width = note
+        .desktop_w
+        .filter(|value| value.is_finite() && *value >= 250.0)
+        .unwrap_or(default_width)
+        .min(max_width);
+
+    let chars_per_line = ((width - 44.0) / 7.0).max(22.0) as usize;
+    let title_lines = wrapped_lines(&note.title, chars_per_line);
+    let body_lines = if note.body.trim().is_empty() {
+        0
+    } else {
+        wrapped_lines(&note.body, chars_per_line)
+    };
+    let parsed_tasks = serde_json::from_str::<serde_json::Value>(&note.checklist)
+        .unwrap_or(serde_json::Value::Null);
+    let task_line_count = task_lines(&parsed_tasks, chars_per_line, 0);
+    let estimate = 132.0
+        + title_lines as f64 * 18.0
+        + body_lines as f64 * if task_note { 17.0 } else { 20.0 }
+        + task_line_count as f64 * 25.0;
+    let max_height = (monitor_height * 0.86).max(220.0);
+    let height = note
+        .desktop_h
+        .filter(|value| value.is_finite() && *value >= 180.0)
+        .unwrap_or_else(|| estimate.max(240.0))
+        .min(max_height);
+    (width.max(250.0), height.max(180.0))
+}
 
 /// Opens the desktop window for `note`, or updates it if it is already open.
 /// The window loads index.html?note=<id>, which src/App.jsx turns into <PinnedNoteWindow>.
@@ -28,45 +113,42 @@ pub fn create_pinned_window(app: &AppHandle, note: &Note) -> Result<(), String> 
 
     // Already open → just refresh title, size, position and always-on-top.
     if let Some(window) = app.get_webview_window(&label) {
+        let (width, height) = pinned_size(app, note);
         window.set_title(&note.title).map_err(|e| e.to_string())?;
         window
-            .set_size(tauri::LogicalSize::new(
-                note.desktop_w.unwrap_or(note.w).max(250.0),
-                note.desktop_h.unwrap_or(note.h).max(180.0),
-            ))
+            .set_size(tauri::LogicalSize::new(width, height))
             .map_err(|e| e.to_string())?;
-        window
-            .set_position(tauri::LogicalPosition::new(
-                note.desktop_x.unwrap_or(note.x).max(0.0),
-                note.desktop_y.unwrap_or(note.y).max(0.0),
-            ))
-            .map_err(|e| e.to_string())?;
-        desktop_layer::apply(&window, note.always_on_top)?;
+        if desktop_integration::capabilities().global_position {
+            window
+                .set_position(tauri::LogicalPosition::new(
+                    note.desktop_x.unwrap_or(note.x),
+                    note.desktop_y.unwrap_or(note.y),
+                ))
+                .map_err(|e| e.to_string())?;
+        }
+        desktop_integration::apply(&window, note.always_on_top)?;
         window.show().map_err(|e| e.to_string())?;
         return Ok(());
     }
 
     // Not open yet → create it.
+    let (width, height) = pinned_size(app, note);
     let url = WebviewUrl::App(format!("index.html?note={id}").into());
-    let window = WebviewWindowBuilder::new(app, &label, url)
+    let mut builder = WebviewWindowBuilder::new(app, &label, url)
         .title(&note.title)
-        .inner_size(
-            note.desktop_w.unwrap_or(note.w).max(250.0),
-            note.desktop_h.unwrap_or(note.h).max(180.0),
-        )
-        .position(
-            note.desktop_x.unwrap_or(note.x).max(0.0),
-            note.desktop_y.unwrap_or(note.y).max(0.0),
-        )
+        .inner_size(width, height)
         .decorations(false)
         .resizable(true)
+        .min_inner_size(250.0, 180.0)
         .skip_taskbar(true)
-        .visible(false) // shown only after it is placed on the right layer
-        .build()
-        .map_err(|e| e.to_string())?;
-    desktop_layer::apply(&window, note.always_on_top)?;
-    window.show().map_err(|e| e.to_string())?;
-
+        .visible(false); // apply native stacking before showing
+    if desktop_integration::capabilities().global_position {
+        builder = builder.position(
+            note.desktop_x.unwrap_or(note.x),
+            note.desktop_y.unwrap_or(note.y),
+        );
+    }
+    let window = builder.build().map_err(|e| e.to_string())?;
     // A pinned note cannot be closed with the OS; moving/resizing it is remembered.
     let app_handle = app.clone();
     window.on_window_event(move |event| match event {
@@ -77,6 +159,8 @@ pub fn create_pinned_window(app: &AppHandle, note: &Note) -> Result<(), String> 
         }
         _ => {}
     });
+    desktop_integration::apply(&window, note.always_on_top)?;
+    window.show().map_err(|e| e.to_string())?;
     Ok(())
 }
 
@@ -112,8 +196,15 @@ pub async fn set_note_pinned(
     state: State<'_, AppState>,
     app: AppHandle,
 ) -> Result<Note, String> {
+    let was_pinned;
     let note = {
         let conn = db(&state)?;
+        was_pinned = conn
+            .query_row("SELECT pinned FROM notes WHERE id=?1", [id], |row| {
+                row.get::<_, i64>(0)
+            })
+            .map_err(|e| e.to_string())?
+            != 0;
         let changed = conn
             .execute(
                 "UPDATE notes SET pinned=?1,updated=?2 WHERE id=?3",
@@ -133,32 +224,17 @@ pub async fn set_note_pinned(
             return Err(format!("Could not open the desktop window: {error}"));
         }
     } else {
-        close_pinned_window(&app, id)?;
+        if let Err(error) = close_pinned_window(&app, id) {
+            if was_pinned {
+                if let Ok(conn) = db(&state) {
+                    let _ = conn.execute("UPDATE notes SET pinned=1 WHERE id=?1", [id]);
+                }
+            }
+            return Err(format!("Could not close the desktop window: {error}"));
+        }
     }
     let _ = app.emit("notes-changed", id);
     Ok(note)
-}
-
-/// Temporarily switches a pinned note to an interactive window hint during mouse gestures.
-#[tauri::command]
-pub fn set_pinned_window_interactive(
-    id: i64,
-    active: bool,
-    state: State<'_, AppState>,
-    app: AppHandle,
-) -> Result<(), String> {
-    let conn = db(&state)?;
-    let always_on_top: i64 = conn
-        .query_row("SELECT always_on_top FROM notes WHERE id=?1", [id], |row| row.get(0))
-        .map_err(|e| e.to_string())?;
-    drop(conn);
-    if always_on_top != 0 {
-        return Ok(());
-    }
-    if let Some(window) = app.get_webview_window(&format!("note-{id}")) {
-        desktop_layer::set_interactive(&window, active)?;
-    }
-    Ok(())
 }
 
 /// Frontend: setNoteTitle(id, title) — keeps the OS window title in sync with the note.
@@ -192,7 +268,7 @@ pub fn toggle_always_on_top(
     .map_err(|e| e.to_string())?;
     drop(conn);
     if let Some(window) = app.get_webview_window(&format!("note-{id}")) {
-        desktop_layer::apply(&window, next)?;
+        desktop_integration::apply(&window, next)?;
     }
     Ok(next)
 }
@@ -204,19 +280,22 @@ fn persist_desktop_geometry(
     position: PhysicalPosition<i32>,
     size: Option<PhysicalSize<u32>>,
 ) {
+    // Wayland does not expose stable global toplevel coordinates. Preserve the
+    // last supported location rather than persisting a placeholder position.
+    if size.is_none() && !desktop_integration::capabilities().global_position {
+        return;
+    }
     let Some(state) = app.try_state::<AppState>() else {
         return;
     };
     let Ok(conn) = state.0.lock() else {
         return;
     };
-    let scale = app
-        .get_webview_window(&format!("note-{id}"))
-        .and_then(|window| window.scale_factor().ok())
-        .unwrap_or(1.0);
-    let x = position.x as f64 / scale;
-    let y = position.y as f64 / scale;
     if let Some(size) = size {
+        let scale = app
+            .get_webview_window(&format!("note-{id}"))
+            .and_then(|window| window.scale_factor().ok())
+            .unwrap_or(1.0);
         let w = size.width as f64 / scale;
         let h = size.height as f64 / scale;
         let _ = conn.execute(
@@ -224,6 +303,12 @@ fn persist_desktop_geometry(
             params![w, h, now_iso(), id],
         );
     } else {
+        let scale = app
+            .get_webview_window(&format!("note-{id}"))
+            .and_then(|window| window.scale_factor().ok())
+            .unwrap_or(1.0);
+        let x = position.x as f64 / scale;
+        let y = position.y as f64 / scale;
         let _ = conn.execute(
             "UPDATE notes SET desktop_x=?1,desktop_y=?2,updated=?3 WHERE id=?4",
             params![x, y, now_iso(), id],

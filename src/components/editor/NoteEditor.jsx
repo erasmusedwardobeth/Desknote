@@ -15,21 +15,22 @@
  */
 import { useState } from 'react';
 import { isPermissionGranted, requestPermission } from '@tauri-apps/plugin-notification';
-import { parseChecklist } from '../../lib/noteUtils.js';
+import { parseTaskList, serializeTaskList, stripTags } from '../../lib/noteUtils.js';
 import Modal from '../ui/Modal.jsx';
 import ModalHeader from '../ui/ModalHeader.jsx';
 import ChecklistEditor from './ChecklistEditor.jsx';
 import ScheduleFields from './ScheduleFields.jsx';
+import TagEditor from '../ui/TagEditor.jsx';
 
 export default function NoteEditor({ note, regions, onCancel, onSave, onDelete, onPin, onComplete, onNotify }) {
   const [draft, setDraft] = useState({ ...note });
-  const [checklist, setChecklist] = useState(() => parseChecklist(note.checklist));
+  const [taskList, setTaskList] = useState(() => parseTaskList(note.checklist));
   const [busy, setBusy] = useState(false);
 
   /** Merge changes into the draft. */
   const patch = (changes) => setDraft((current) => ({ ...current, ...changes }));
-  /** The draft with the checklist array converted back to the JSON string Rust stores. */
-  const withChecklist = (extra = {}) => ({ ...draft, ...extra, checklist: JSON.stringify(checklist) });
+  /** The draft with its nested task list serialized to the existing SQLite field. */
+  const withTaskList = (extra = {}) => ({ ...draft, ...extra, checklist: serializeTaskList(taskList) });
 
   /** Validates, asks notification permission if a reminder is set, then saves. */
   const submit = async (event) => {
@@ -37,6 +38,11 @@ export default function NoteEditor({ note, regions, onCancel, onSave, onDelete, 
     setBusy(true);
     if (draft.recurrence && !draft.due) {
       onNotify('Add a due date before setting this task to repeat.');
+      setBusy(false);
+      return;
+    }
+    if (draft.noteType === 'task-list' && stripTags(draft.body).length > 160) {
+      onNotify('Keep the task-list subtitle to 160 characters or fewer.');
       setBusy(false);
       return;
     }
@@ -61,7 +67,7 @@ export default function NoteEditor({ note, regions, onCancel, onSave, onDelete, 
       due: draft.due || null,
       recurrence: draft.recurrence || null,
       reminderAt: draft.reminderAt || null,
-      checklist: JSON.stringify(checklist),
+      checklist: serializeTaskList(taskList),
     });
     setBusy(false);
     if (!saved) onNotify('Your edits are still open; retry saving when ready.');
@@ -73,20 +79,35 @@ export default function NoteEditor({ note, regions, onCancel, onSave, onDelete, 
         <ModalHeader eyebrow="YOUR NOTE" closeLabel="Close editor" onClose={onCancel} />
         <input autoFocus className="title-input" aria-label="Note title" value={draft.title} onChange={(event) => patch({ title: event.target.value })} placeholder="A thought to keep" maxLength={120} />
         <div className="formatbar">
-          <span className="editor-help">Note</span>
+          <label className="editor-help">Style
+            <select aria-label="Note style" value={draft.noteType || 'sticky'} onChange={(event) => patch({ noteType: event.target.value })}>
+              <option value="sticky">Sticky</option>
+              <option value="paper">Paper</option>
+              <option value="parchment">Parchment scroll</option>
+              <option value="task-list">Task list</option>
+            </select>
+          </label>
           <span className="bar-spacer" />
           <label className="color-pick" title="Note color"><input type="color" value={draft.color} onChange={(event) => patch({ color: event.target.value })} /></label>
         </div>
-        <textarea className="note-body note-textarea" aria-label="Note body" value={draft.body.replace(/<[^>]*>/g, '')} onChange={(event) => patch({ body: event.target.value })} placeholder="Write it down…" />
-        <ChecklistEditor items={checklist} onChange={setChecklist} />
+        <textarea
+          className={`note-body note-textarea ${draft.noteType === 'task-list' ? 'task-subtitle-input' : ''}`}
+          aria-label={draft.noteType === 'task-list' ? 'Short task list subtitle' : 'Note description'}
+          value={draft.body.replace(/<[^>]*>/g, '')} onChange={(event) => patch({ body: event.target.value })}
+          placeholder={draft.noteType === 'task-list' ? 'Short subtitle (optional)' : 'Write a note…'}
+          maxLength={draft.noteType === 'task-list' ? 160 : undefined}
+          rows={draft.noteType === 'task-list' ? 2 : 5}
+        />
+        <TagEditor value={draft.tags} onChange={(tags) => patch({ tags })} label="Categories" />
+        <ChecklistEditor taskList={taskList} onChange={setTaskList} />
         <ScheduleFields draft={draft} patch={patch} regions={regions} />
         <div className="editor-actions">
           <button type="button" className="danger" onClick={() => { if (!draft.id || window.confirm(`Delete “${draft.title || 'Untitled'}” permanently?`)) onDelete(draft); }}>Delete</button>
           {draft.id && onComplete && (
-            <button type="button" className="quiet-btn" onClick={() => onComplete(withChecklist())}>{draft.completed ? 'Reopen task' : 'Mark complete'}</button>
+          <button type="button" className="quiet-btn" onClick={() => onComplete(withTaskList())}>{draft.completed ? 'Reopen task' : 'Mark complete'}</button>
           )}
           <span className="bar-spacer" />
-          <button type="button" className="quiet-btn" onClick={() => onPin(withChecklist({ pinned: !draft.pinned }))}>{draft.pinned ? 'Unpin from desktop' : 'Pin to desktop'}</button>
+          <button type="button" className="quiet-btn" onClick={() => onPin(withTaskList({ pinned: !draft.pinned }))}>{draft.pinned ? 'Unpin from desktop' : 'Pin to desktop'}</button>
           <button type="submit" className="primary" disabled={busy}>{busy ? 'Saving…' : 'Save note'}</button>
         </div>
       </form>

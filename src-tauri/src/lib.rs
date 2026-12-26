@@ -8,12 +8,12 @@
 //!   commands/          everything the frontend can call with invoke(...)
 //!       notes.rs, regions.rs, settings.rs, backup.rs
 //!   window_manager.rs  pinned note windows, hiding/showing the workspace, quitting
-//!   desktop_layer.rs   OS-specific: keeps pinned notes on the desktop layer (survive Win+D)
+//!   desktop_integration/ platform-specific window behavior and capabilities
 //!   reminders.rs       background thread that fires reminder notifications
 
 mod commands;
 mod database;
-mod desktop_layer;
+mod desktop_integration;
 mod models;
 mod reminders;
 mod state;
@@ -33,9 +33,6 @@ fn should_start_hidden() -> bool {
 
 /// Builds and runs the Tauri app. Called from main.rs.
 pub fn run() {
-    // Must happen before any window exists (forces XWayland on Linux).
-    desktop_layer::prepare_backend();
-
     let mut builder = tauri::Builder::default().plugin(
         tauri_plugin_autostart::Builder::new()
             .args(["--background"])
@@ -54,6 +51,9 @@ pub fn run() {
 
     builder
         .setup(|app| {
+            // GTK display detection must happen on the main thread, after GTK starts.
+            desktop_integration::prepare_backend();
+
             // 1. Open (or create) the database in the app's data folder.
             let path = app.path().app_data_dir()?;
             std::fs::create_dir_all(&path)?;
@@ -97,7 +97,7 @@ pub fn run() {
             window_manager::set_note_pinned,
             window_manager::unpin_note,
             window_manager::set_note_title,
-            window_manager::set_pinned_window_interactive,
+            desktop_integration::get_desktop_capabilities,
             window_manager::toggle_always_on_top,
             window_manager::hide_workspace,
             window_manager::show_workspace,

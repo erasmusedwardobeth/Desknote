@@ -14,7 +14,7 @@ import MultiProps from './MultiProps.jsx';
 import NoteProps from './NoteProps.jsx';
 import RegionProps from './RegionProps.jsx';
 import WorkspaceProps from './WorkspaceProps.jsx';
-import { parseChecklist } from '../../lib/noteUtils.js';
+import { parseTaskList, serializeTaskList, setTaskDoneAtPath } from '../../lib/noteUtils.js';
 
 export default function RightPanel({ workspace, imageUrl, canDelete, objects, regions, notes, handlers: h }) {
   let body = null;
@@ -34,7 +34,7 @@ export default function RightPanel({ workspace, imageUrl, canDelete, objects, re
         key={note.id} note={note} groupTitle={regions.find((region) => region.id === note.groupId)?.title}
         onChange={(changes) => h.applyChanges(note, changes)} onEdit={() => h.edit(note)}
         onTogglePin={() => h.togglePin(note)} onToggleComplete={() => h.toggleComplete(note)}
-        onToggleTask={(index, done) => h.applyChanges(note, { checklist: JSON.stringify(parseChecklist(note.checklist).map((task, i) => (i === index ? { ...task, done } : task))) })}
+        onToggleTask={(parentPath, index, done) => h.applyChanges(note, { checklist: serializeTaskList(setTaskDoneAtPath(parseTaskList(note.checklist), parentPath, index, done)) })}
         onDelete={() => h.remove([note])}
       />
     );

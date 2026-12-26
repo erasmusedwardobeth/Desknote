@@ -4,9 +4,10 @@
 import { weekBounds } from './dates.js';
 
 /** Notes visible on `board`. `dayKey` is today's "YYYY-MM-DD". */
-export function filterNotes(notes, board, dayKey) {
+export function filterNotes(notes, board, dayKey, tag = '') {
   const [monday, sunday] = weekBounds(dayKey);
   return notes.filter((note) => {
+    if (tag && !(note.tags || []).includes(tag)) return false;
     if (note.completed) return board === 'Completed';
     if (board === 'Completed') return false;
     if (board === 'Everything') return true;

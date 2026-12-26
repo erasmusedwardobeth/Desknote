@@ -65,7 +65,10 @@ pub fn list_workspaces(state: State<'_, AppState>) -> Result<Vec<Workspace>, Str
 /// Updating changes name, background, grid and order only; the camera has its own command
 /// (set_workspace_view) so a stale panel can never overwrite it.
 #[tauri::command]
-pub fn save_workspace(workspace: Workspace, state: State<'_, AppState>) -> Result<Workspace, String> {
+pub fn save_workspace(
+    workspace: Workspace,
+    state: State<'_, AppState>,
+) -> Result<Workspace, String> {
     validate_workspace(&workspace)?;
     let mut workspace = workspace;
     workspace.name = workspace.name.trim().to_string();
@@ -184,7 +187,11 @@ pub fn delete_workspace(id: i64, state: State<'_, AppState>, app: AppHandle) -> 
 /// Copied notes are NOT pinned and have no reminder (so nothing fires twice);
 /// note-to-group links are re-pointed at the copied groups. One transaction.
 #[tauri::command]
-pub fn duplicate_workspace(id: i64, state: State<'_, AppState>, app: AppHandle) -> Result<Workspace, String> {
+pub fn duplicate_workspace(
+    id: i64,
+    state: State<'_, AppState>,
+    app: AppHandle,
+) -> Result<Workspace, String> {
     let mut conn = db(&state)?;
     let source = workspace_by_id(&conn, id)?;
     let transaction = conn.transaction().map_err(|e| e.to_string())?;
@@ -204,7 +211,9 @@ pub fn duplicate_workspace(id: i64, state: State<'_, AppState>, app: AppHandle) 
     // Groups / frames first, remembering old id -> new id.
     let regions = {
         let mut statement = transaction
-            .prepare(&format!("{REGION_SELECT} WHERE workspace_id=?1 ORDER BY id"))
+            .prepare(&format!(
+                "{REGION_SELECT} WHERE workspace_id=?1 ORDER BY id"
+            ))
             .map_err(|e| e.to_string())?;
         let rows = statement
             .query_map([id], region_from_row)
@@ -218,7 +227,8 @@ pub fn duplicate_workspace(id: i64, state: State<'_, AppState>, app: AppHandle) 
         let old_id = region.id;
         let mut copy_region = region;
         copy_region.workspace_id = Some(new_id);
-        let new_region_id = insert_region(&transaction, &copy_region, false).map_err(|e| e.to_string())?;
+        let new_region_id =
+            insert_region(&transaction, &copy_region, false).map_err(|e| e.to_string())?;
         if let Some(old) = old_id {
             region_map.insert(old, new_region_id);
         }
@@ -240,7 +250,9 @@ pub fn duplicate_workspace(id: i64, state: State<'_, AppState>, app: AppHandle) 
         let mut copy_note = note;
         copy_note.id = None;
         copy_note.workspace_id = Some(new_id);
-        copy_note.group_id = copy_note.group_id.and_then(|old| region_map.get(&old).copied());
+        copy_note.group_id = copy_note
+            .group_id
+            .and_then(|old| region_map.get(&old).copied());
         copy_note.pinned = false;
         copy_note.desktop_x = None;
         copy_note.desktop_y = None;
@@ -279,7 +291,13 @@ pub fn import_image(source_path: String, app: AppHandle) -> Result<String, Strin
         .and_then(|s| s.to_str())
         .unwrap_or("image")
         .chars()
-        .map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '_' })
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '-' || c == '_' {
+                c
+            } else {
+                '_'
+            }
+        })
         .take(60)
         .collect();
     let directory = app

@@ -13,9 +13,11 @@
   color: #2e312c;
   margin: 15px 0 14px;
 }
+
 .title-input::placeholder {
   color: #b0b2aa;
 }
+
 .formatbar {
   height: 36px;
   border: 1px solid var(--line);
@@ -26,18 +28,23 @@
   padding: 3px 5px;
   background: #fffefa;
 }
+
 .formatbar button {
   min-width: 29px;
   height: 27px;
   border-radius: 5px;
 }
+
 .formatbar button:hover {
   background: #eeeee7;
 }
+
 .editor-help {
   font-size: 11px;
   color: #8b8e85;
 }
+.editor-help select { margin-left: 6px; border: 0; background: transparent; color: #555951; font: inherit; }
+
 .color-pick {
   width: 22px;
   height: 22px;
@@ -47,6 +54,7 @@
   box-shadow: 0 0 0 1px #d9d7cc;
   cursor: pointer;
 }
+
 .color-pick input {
   width: 34px;
   height: 34px;
@@ -55,6 +63,7 @@
   transform: translate(-6px, -6px);
   cursor: pointer;
 }
+
 .note-body {
   min-height: 122px;
   max-height: 240px;
@@ -65,6 +74,7 @@
   line-height: 1.65;
   color: #4f534b;
 }
+
 .note-textarea {
   display: block;
   width: 100%;
@@ -74,12 +84,114 @@
   font: inherit;
   min-height: 125px;
 }
+.note-textarea.task-subtitle-input {
+  min-height: 64px;
+  max-height: 90px;
+  padding-top: 9px;
+  padding-bottom: 8px;
+  font-size: 12px;
+  color: #858980;
+}
 
 /* checklist */
 .check-section {
   border-top: 1px solid var(--line);
   padding-top: 13px;
 }
+
+.task-list-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 5px;
+}
+.task-list-toolbar .section-label { margin-right: auto; }
+.task-list-toolbar select {
+  max-width: 160px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 5px 7px;
+  background: #fffefa;
+  color: #53574f;
+  font: inherit;
+  font-size: 11px;
+}
+.task-list-toolbar .add-task,
+.task-subtask {
+  border: 0;
+  border-radius: 5px;
+  padding: 4px 6px;
+  background: transparent;
+  color: #59765d;
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+.task-list-toolbar .add-task:hover,
+.task-subtask:hover { background: #edf1eb; }
+.task-editor-list {
+  list-style: none;
+  margin: 3px 0 0;
+  padding: 0;
+}
+.task-editor-item { min-width: 0; }
+.task-editor-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 35px;
+  border-bottom: 1px solid #e9e9e2;
+}
+.task-editor-row > input[type='checkbox'],
+.task-editor-row > input[type='radio'] { flex: 0 0 auto; accent-color: var(--green); }
+.task-editor-row .check-text-input { min-width: 40px; }
+.task-editor-row .task-subtask { flex: 0 0 auto; opacity: 0; }
+.task-editor-row:hover .task-subtask,
+.task-editor-row:focus-within .task-subtask { opacity: 1; }
+.task-editor-row > button[aria-label^='Remove task'] {
+  flex: 0 0 auto;
+  border: 0;
+  background: transparent;
+  color: #969990;
+  font-size: 17px;
+  cursor: pointer;
+}
+.task-editor-item.is-done .check-text-input { color: #8a8e85; text-decoration: line-through; }
+.task-editor-list .task-editor-list { margin: 2px 0 4px 12px; padding-left: 13px; border-left: 1px solid #dce1d9; }
+.task-marker {
+  flex: 0 0 22px;
+  border: 0;
+  background: transparent;
+  color: #747b6f;
+  font: inherit;
+  cursor: pointer;
+}
+.task-style-numbers > .task-editor-item > .task-editor-row .task-marker { font-size: 11px; }
+.task-style-bullets > .task-editor-item > .task-editor-row .task-marker { font-size: 18px; }
+.empty-task-list { margin: 8px 0; color: #92968e; font-size: 12px; }
+
+.tag-editor {
+  display: grid;
+  gap: 6px;
+  margin: 10px 0;
+  color: #7c8178;
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+}
+.tag-editor input {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 8px 9px;
+  background: #fffefa;
+  color: #454941;
+  font: inherit;
+  font-size: 12px;
+  letter-spacing: normal;
+}
+
 .section-label {
   font-size: 10px;
   font-weight: 700;
@@ -89,6 +201,7 @@
   align-items: center;
   justify-content: space-between;
 }
+
 .section-label button {
   border: 0;
   background: transparent;
@@ -98,6 +211,7 @@
   font-weight: 600;
   cursor: pointer;
 }
+
 .check-row {
   display: flex;
   align-items: center;
@@ -105,9 +219,11 @@
   padding: 7px 1px;
   font-size: 13px;
 }
+
 .check-row input {
   accent-color: var(--green);
 }
+
 .check-row button {
   border: 0;
   background: transparent;
@@ -116,9 +232,11 @@
   font-size: 18px;
   opacity: 0;
 }
+
 .check-row:hover button {
   opacity: 1;
 }
+
 .check-text-input {
   flex: 1;
   min-width: 0;
@@ -137,6 +255,7 @@
   gap: 11px;
   margin-top: 15px;
 }
+
 .schedule label {
   min-width: 0;
   font-size: 10px;
@@ -144,6 +263,7 @@
   font-weight: 600;
   letter-spacing: 0.03em;
 }
+
 .schedule input,
 .schedule select {
   display: block;

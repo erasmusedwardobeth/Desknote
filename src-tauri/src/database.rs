@@ -11,7 +11,7 @@ use crate::util::now_iso;
 use rusqlite::{named_params, params, Connection};
 
 /// The columns read for a note, in the order note_from_row expects them.
-pub const NOTE_SELECT: &str = "SELECT id,title,body,x,y,w,h,color,pinned,due,recurrence,checklist,formatting,group_id,created,updated,completed,completed_at,reminder_at,reminder_sent,always_on_top,desktop_x,desktop_y,desktop_w,desktop_h,workspace_id FROM notes";
+pub const NOTE_SELECT: &str = "SELECT id,title,body,x,y,w,h,color,pinned,due,recurrence,checklist,formatting,group_id,created,updated,completed,completed_at,reminder_at,reminder_sent,always_on_top,desktop_x,desktop_y,desktop_w,desktop_h,workspace_id,note_type,tags FROM notes";
 
 /// The columns read for a region, in the order region_from_row expects them.
 pub const REGION_SELECT: &str = "SELECT id,title,x,y,w,h,kind,color,workspace_id FROM regions";
@@ -21,10 +21,12 @@ pub const WORKSPACE_SELECT: &str = "SELECT id,name,bg_color,bg_image,bg_fit,bg_o
 
 /// Converts one database row (selected with NOTE_SELECT) into a Note.
 pub fn note_from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<Note> {
+    let tags_json: String = row.get(27)?;
     Ok(Note {
         id: Some(row.get(0)?),
         title: row.get(1)?,
         body: row.get(2)?,
+        tags: serde_json::from_str(&tags_json).unwrap_or_default(),
         x: row.get(3)?,
         y: row.get(4)?,
         w: row.get(5)?,
@@ -48,6 +50,7 @@ pub fn note_from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<Note> {
         desktop_w: row.get(23)?,
         desktop_h: row.get(24)?,
         workspace_id: row.get(25)?,
+        note_type: row.get(26)?,
     })
 }
 
@@ -181,7 +184,7 @@ pub fn insert_note(conn: &Connection, note: &Note, keep_id: bool) -> rusqlite::R
     let created = note.created.clone().unwrap_or_else(now_iso);
     let updated = note.updated.clone().unwrap_or_else(|| created.clone());
     conn.execute(
-        "INSERT INTO notes(id,title,body,x,y,w,h,color,pinned,due,recurrence,checklist,formatting,group_id,created,updated,completed,completed_at,reminder_at,reminder_sent,always_on_top,desktop_x,desktop_y,desktop_w,desktop_h,workspace_id) VALUES(:id,:title,:body,:x,:y,:w,:h,:color,:pinned,:due,:recurrence,:checklist,:formatting,:group_id,:created,:updated,:completed,:completed_at,:reminder_at,:reminder_sent,:always_on_top,:desktop_x,:desktop_y,:desktop_w,:desktop_h,:workspace_id)",
+        "INSERT INTO notes(id,title,body,x,y,w,h,color,pinned,due,recurrence,checklist,formatting,group_id,created,updated,completed,completed_at,reminder_at,reminder_sent,always_on_top,desktop_x,desktop_y,desktop_w,desktop_h,workspace_id,note_type,tags) VALUES(:id,:title,:body,:x,:y,:w,:h,:color,:pinned,:due,:recurrence,:checklist,:formatting,:group_id,:created,:updated,:completed,:completed_at,:reminder_at,:reminder_sent,:always_on_top,:desktop_x,:desktop_y,:desktop_w,:desktop_h,:workspace_id,:note_type,:tags)",
         named_params! {
             ":id": id_value,
             ":title": note.title,
@@ -209,17 +212,22 @@ pub fn insert_note(conn: &Connection, note: &Note, keep_id: bool) -> rusqlite::R
             ":desktop_w": note.desktop_w,
             ":desktop_h": note.desktop_h,
             ":workspace_id": note.workspace_id,
+            ":note_type": note.note_type,
+            ":tags": serde_json::to_string(&note.tags).unwrap_or_else(|_| "[]".into()),
         },
     )?;
     Ok(conn.last_insert_rowid())
 }
 
-/// Updates every field of note `id`. Returns how many rows changed (0 = no such note).
+/// Updates every field of note `id` EXCEPT the desktop geometry (desktop_x/y/w/h).
+/// Desktop geometry is written only by window_manager::persist_desktop_geometry, because a
+/// window's copy of the note can be stale and would otherwise overwrite the real position.
+/// Returns how many rows changed (0 = no such note).
 /// `reminder_sent` is reset when the reminder time changes; a missing workspace_id keeps the
 /// current one.
 pub fn update_note(conn: &Connection, id: i64, note: &Note, now: &str) -> rusqlite::Result<usize> {
     conn.execute(
-        "UPDATE notes SET title=:title,body=:body,x=:x,y=:y,w=:w,h=:h,color=:color,pinned=:pinned,due=:due,recurrence=:recurrence,checklist=:checklist,formatting=:formatting,group_id=:group_id,updated=:updated,completed=:completed,completed_at=:completed_at,reminder_sent=CASE WHEN reminder_at IS NOT :reminder_at THEN 0 ELSE reminder_sent END,reminder_at=:reminder_at,always_on_top=:always_on_top,desktop_x=:desktop_x,desktop_y=:desktop_y,desktop_w=:desktop_w,desktop_h=:desktop_h,workspace_id=COALESCE(:workspace_id,workspace_id) WHERE id=:id",
+        "UPDATE notes SET title=:title,body=:body,x=:x,y=:y,w=:w,h=:h,color=:color,pinned=:pinned,due=:due,recurrence=:recurrence,checklist=:checklist,formatting=:formatting,group_id=:group_id,updated=:updated,completed=:completed,completed_at=:completed_at,reminder_sent=CASE WHEN reminder_at IS NOT :reminder_at THEN 0 ELSE reminder_sent END,reminder_at=:reminder_at,always_on_top=:always_on_top,workspace_id=COALESCE(:workspace_id,workspace_id),note_type=:note_type,tags=:tags WHERE id=:id",
         named_params! {
             ":title": note.title,
             ":body": note.body,
@@ -239,11 +247,9 @@ pub fn update_note(conn: &Connection, id: i64, note: &Note, now: &str) -> rusqli
             ":completed_at": note.completed_at,
             ":reminder_at": note.reminder_at,
             ":always_on_top": note.always_on_top as i64,
-            ":desktop_x": note.desktop_x,
-            ":desktop_y": note.desktop_y,
-            ":desktop_w": note.desktop_w,
-            ":desktop_h": note.desktop_h,
             ":workspace_id": note.workspace_id,
+            ":note_type": note.note_type,
+            ":tags": serde_json::to_string(&note.tags).unwrap_or_else(|_| "[]".into()),
             ":id": id,
         },
     )
@@ -288,7 +294,11 @@ pub fn update_region(conn: &Connection, id: i64, region: &Region) -> rusqlite::R
 }
 
 /// Inserts a workspace and returns its id. keep_id = true writes workspace.id too (restore).
-pub fn insert_workspace(conn: &Connection, workspace: &Workspace, keep_id: bool) -> rusqlite::Result<i64> {
+pub fn insert_workspace(
+    conn: &Connection,
+    workspace: &Workspace,
+    keep_id: bool,
+) -> rusqlite::Result<i64> {
     let id_value: Option<i64> = if keep_id { workspace.id } else { None };
     conn.execute(
         "INSERT INTO workspaces(id,name,bg_color,bg_image,bg_fit,bg_opacity,grid,zoom,shift_x,shift_y,sort_order,created) VALUES(:id,:name,:bg_color,:bg_image,:bg_fit,:bg_opacity,:grid,:zoom,:shift_x,:shift_y,:sort_order,:created)",
@@ -329,12 +339,11 @@ pub fn migrate_schema(conn: &Connection) -> rusqlite::Result<()> {
         |row| row.get(0),
     )?;
     if has_notes && !has_workspaces {
-
-                if let Some(path) = conn.path().filter(|p| !p.is_empty()) {
-            let backup = std::path::Path::new(path).with_file_name("desknote.before-workspaces.sqlite3");
-        // if let Some(path) = conn.path().filter(|p| !p.as_os_str().is_empty()) {
-        //     let backup = path.with_file_name("desknote.before-workspaces.sqlite3");
-
+        if let Some(path) = conn.path().filter(|p| !p.is_empty()) {
+            let backup =
+                std::path::Path::new(path).with_file_name("desknote.before-workspaces.sqlite3");
+            // if let Some(path) = conn.path().filter(|p| !p.as_os_str().is_empty()) {
+            //     let backup = path.with_file_name("desknote.before-workspaces.sqlite3");
 
             if !backup.exists() {
                 conn.execute("VACUUM INTO ?1", [backup.to_string_lossy().to_string()])?;
@@ -342,7 +351,7 @@ pub fn migrate_schema(conn: &Connection) -> rusqlite::Result<()> {
         }
     }
 
-    conn.execute_batch("PRAGMA journal_mode=WAL; CREATE TABLE IF NOT EXISTS notes(id INTEGER PRIMARY KEY,title TEXT NOT NULL,body TEXT NOT NULL,x REAL NOT NULL,y REAL NOT NULL,w REAL NOT NULL,h REAL NOT NULL,color TEXT NOT NULL,pinned INTEGER NOT NULL DEFAULT 0,due TEXT,recurrence TEXT,checklist TEXT NOT NULL DEFAULT '[]',formatting TEXT NOT NULL DEFAULT '{}',group_id INTEGER,created TEXT NOT NULL,updated TEXT NOT NULL,completed INTEGER NOT NULL DEFAULT 0,completed_at TEXT,reminder_at TEXT,reminder_sent INTEGER NOT NULL DEFAULT 0,always_on_top INTEGER NOT NULL DEFAULT 0,desktop_x REAL,desktop_y REAL,desktop_w REAL,desktop_h REAL); CREATE TABLE IF NOT EXISTS regions(id INTEGER PRIMARY KEY,title TEXT NOT NULL,x REAL NOT NULL,y REAL NOT NULL,w REAL NOT NULL,h REAL NOT NULL,kind TEXT NOT NULL,color TEXT NOT NULL); CREATE TABLE IF NOT EXISTS app_settings(key TEXT PRIMARY KEY,value TEXT NOT NULL); CREATE TABLE IF NOT EXISTS workspaces(id INTEGER PRIMARY KEY,name TEXT NOT NULL,bg_color TEXT NOT NULL,bg_image TEXT,bg_fit TEXT NOT NULL DEFAULT 'cover',bg_opacity REAL NOT NULL DEFAULT 1,grid INTEGER NOT NULL DEFAULT 1,zoom REAL NOT NULL DEFAULT 1,shift_x REAL NOT NULL DEFAULT 40,shift_y REAL NOT NULL DEFAULT 45,sort_order INTEGER NOT NULL DEFAULT 0,created TEXT NOT NULL);")?;
+    conn.execute_batch("PRAGMA journal_mode=WAL; CREATE TABLE IF NOT EXISTS notes(id INTEGER PRIMARY KEY,title TEXT NOT NULL,body TEXT NOT NULL,x REAL NOT NULL,y REAL NOT NULL,w REAL NOT NULL,h REAL NOT NULL,color TEXT NOT NULL,pinned INTEGER NOT NULL DEFAULT 0,due TEXT,recurrence TEXT,checklist TEXT NOT NULL DEFAULT '[]',formatting TEXT NOT NULL DEFAULT '{}',group_id INTEGER,created TEXT NOT NULL,updated TEXT NOT NULL,completed INTEGER NOT NULL DEFAULT 0,completed_at TEXT,reminder_at TEXT,reminder_sent INTEGER NOT NULL DEFAULT 0,always_on_top INTEGER NOT NULL DEFAULT 0,desktop_x REAL,desktop_y REAL,desktop_w REAL,desktop_h REAL,note_type TEXT NOT NULL DEFAULT 'sticky',tags TEXT NOT NULL DEFAULT '[]'); CREATE TABLE IF NOT EXISTS regions(id INTEGER PRIMARY KEY,title TEXT NOT NULL,x REAL NOT NULL,y REAL NOT NULL,w REAL NOT NULL,h REAL NOT NULL,kind TEXT NOT NULL,color TEXT NOT NULL); CREATE TABLE IF NOT EXISTS app_settings(key TEXT PRIMARY KEY,value TEXT NOT NULL); CREATE TABLE IF NOT EXISTS workspaces(id INTEGER PRIMARY KEY,name TEXT NOT NULL,bg_color TEXT NOT NULL,bg_image TEXT,bg_fit TEXT NOT NULL DEFAULT 'cover',bg_opacity REAL NOT NULL DEFAULT 1,grid INTEGER NOT NULL DEFAULT 1,zoom REAL NOT NULL DEFAULT 1,shift_x REAL NOT NULL DEFAULT 40,shift_y REAL NOT NULL DEFAULT 45,sort_order INTEGER NOT NULL DEFAULT 0,created TEXT NOT NULL);")?;
 
     // Columns added after the first release: add them to old databases.
     // To add a new column later, append a (name, definition) pair here.
@@ -356,6 +365,8 @@ pub fn migrate_schema(conn: &Connection) -> rusqlite::Result<()> {
         ("desktop_y", "REAL"),
         ("desktop_w", "REAL"),
         ("desktop_h", "REAL"),
+        ("note_type", "TEXT NOT NULL DEFAULT 'sticky'"),
+        ("tags", "TEXT NOT NULL DEFAULT '[]'"),
     ] {
         let exists: bool = conn.query_row(
             "SELECT EXISTS(SELECT 1 FROM pragma_table_info('notes') WHERE name=?1)",
@@ -379,7 +390,10 @@ pub fn migrate_schema(conn: &Connection) -> rusqlite::Result<()> {
     )?;
     if !layer_migrated {
         conn.execute("UPDATE notes SET always_on_top=0", [])?;
-        conn.execute("INSERT INTO app_settings(key,value) VALUES('pin_layer_v2','1')", [])?;
+        conn.execute(
+            "INSERT INTO app_settings(key,value) VALUES('pin_layer_v2','1')",
+            [],
+        )?;
     }
 
     // ---- Workspaces ----
@@ -391,11 +405,15 @@ pub fn migrate_schema(conn: &Connection) -> rusqlite::Result<()> {
             |row| row.get(0),
         )?;
         if !exists {
-            conn.execute(&format!("ALTER TABLE {table} ADD COLUMN workspace_id INTEGER"), [])?;
+            conn.execute(
+                &format!("ALTER TABLE {table} ADD COLUMN workspace_id INTEGER"),
+                [],
+            )?;
         }
     }
     // 2. There is always at least one workspace. The old global camera becomes its camera.
-    let workspace_count: i64 = conn.query_row("SELECT COUNT(*) FROM workspaces", [], |row| row.get(0))?;
+    let workspace_count: i64 =
+        conn.query_row("SELECT COUNT(*) FROM workspaces", [], |row| row.get(0))?;
     if workspace_count == 0 {
         let view = workspace_view_from_connection(conn);
         conn.execute(
@@ -405,8 +423,127 @@ pub fn migrate_schema(conn: &Connection) -> rusqlite::Result<()> {
     }
     // 3. Anything without a workspace belongs to the first one.
     if let Some(first) = first_workspace_id(conn) {
-        conn.execute("UPDATE notes SET workspace_id=?1 WHERE workspace_id IS NULL", [first])?;
-        conn.execute("UPDATE regions SET workspace_id=?1 WHERE workspace_id IS NULL", [first])?;
+        conn.execute(
+            "UPDATE notes SET workspace_id=?1 WHERE workspace_id IS NULL",
+            [first],
+        )?;
+        conn.execute(
+            "UPDATE regions SET workspace_id=?1 WHERE workspace_id IS NULL",
+            [first],
+        )?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn note_type_round_trips_and_legacy_rows_default_to_sticky() {
+        let conn = Connection::open_in_memory().unwrap();
+        migrate_schema(&conn).unwrap();
+        let now = now_iso();
+        conn.execute(
+            "INSERT INTO notes(title,body,x,y,w,h,color,created,updated,note_type,tags) VALUES('Scroll','Text',1,2,300,220,'#ead8a8',?1,?1,'parchment','[\"lore\",\"ideas\"]')",
+            [&now],
+        ).unwrap();
+        let scroll = note_by_id(&conn, conn.last_insert_rowid()).unwrap();
+        assert_eq!(scroll.note_type, "parchment");
+        assert_eq!(scroll.tags, vec!["lore", "ideas"]);
+
+        conn.execute(
+            "INSERT INTO notes(title,body,x,y,w,h,color,created,updated) VALUES('Old','Text',1,2,250,200,'#ffeeaa',?1,?1)",
+            [&now],
+        ).unwrap();
+        let legacy = note_by_id(&conn, conn.last_insert_rowid()).unwrap();
+        assert_eq!(legacy.note_type, "sticky");
+        assert!(legacy.tags.is_empty());
+    }
+
+    #[test]
+    fn migration_adds_note_type_to_existing_database_without_losing_content() {
+        let conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch(
+            "CREATE TABLE notes(id INTEGER PRIMARY KEY,title TEXT NOT NULL,body TEXT NOT NULL,x REAL NOT NULL,y REAL NOT NULL,w REAL NOT NULL,h REAL NOT NULL,color TEXT NOT NULL,pinned INTEGER NOT NULL DEFAULT 0,due TEXT,recurrence TEXT,checklist TEXT NOT NULL DEFAULT '[]',formatting TEXT NOT NULL DEFAULT '{}',group_id INTEGER,created TEXT NOT NULL,updated TEXT NOT NULL);
+             INSERT INTO notes(id,title,body,x,y,w,h,color,pinned,created,updated) VALUES(42,'Keep me','Existing body',12,24,250,200,'#ffeeaa',1,'2026-01-01','2026-01-01');",
+        ).unwrap();
+
+        migrate_schema(&conn).unwrap();
+        let migrated = note_by_id(&conn, 42).unwrap();
+        assert_eq!(migrated.title, "Keep me");
+        assert_eq!(migrated.body, "Existing body");
+        assert!(migrated.pinned);
+        assert_eq!(migrated.note_type, "sticky");
+        assert!(migrated.tags.is_empty());
+    }
+
+    #[test]
+    fn note_insert_and_update_round_trip_category_tags() {
+        let conn = Connection::open_in_memory().unwrap();
+        migrate_schema(&conn).unwrap();
+        let now = now_iso();
+        let note = Note {
+            id: None,
+            note_type: "sticky".into(),
+            title: "Tagged".into(),
+            body: "Content stays intact".into(),
+            tags: vec!["work".into(), "planning".into()],
+            x: 10.0,
+            y: 20.0,
+            w: 250.0,
+            h: 210.0,
+            color: "#ffeeaa".into(),
+            pinned: false,
+            due: None,
+            recurrence: None,
+            checklist: "[]".into(),
+            formatting: "{}".into(),
+            group_id: None,
+            created: Some(now.clone()),
+            updated: Some(now.clone()),
+            completed: false,
+            completed_at: None,
+            reminder_at: None,
+            reminder_sent: false,
+            always_on_top: false,
+            desktop_x: None,
+            desktop_y: None,
+            desktop_w: None,
+            desktop_h: None,
+            workspace_id: None,
+        };
+        let id = insert_note(&conn, &note, false).unwrap();
+        assert_eq!(note_by_id(&conn, id).unwrap().tags, note.tags);
+
+        let mut updated = note_by_id(&conn, id).unwrap();
+        updated.tags = vec!["personal".into()];
+        update_note(&conn, id, &updated, &now).unwrap();
+        assert_eq!(note_by_id(&conn, id).unwrap().tags, vec!["personal"]);
+    }
+
+    #[test]
+    fn update_note_does_not_overwrite_desktop_geometry() {
+        let conn = Connection::open_in_memory().unwrap();
+        migrate_schema(&conn).unwrap();
+        let now = now_iso();
+        conn.execute(
+            "INSERT INTO notes(title,body,x,y,w,h,color,created,updated) VALUES('Pinned','Text',1,2,250,200,'#ffeeaa',?1,?1)",
+            [&now],
+        ).unwrap();
+        let id = conn.last_insert_rowid();
+        // A window loaded the note before it was moved: its copy has no desktop geometry.
+        let stale = note_by_id(&conn, id).unwrap();
+        conn.execute(
+            "UPDATE notes SET desktop_x=100,desktop_y=200,desktop_w=420,desktop_h=300 WHERE id=?1",
+            [id],
+        )
+        .unwrap();
+        update_note(&conn, id, &stale, &now).unwrap();
+        let after = note_by_id(&conn, id).unwrap();
+        assert_eq!(after.desktop_x, Some(100.0));
+        assert_eq!(after.desktop_y, Some(200.0));
+        assert_eq!(after.desktop_w, Some(420.0));
+        assert_eq!(after.desktop_h, Some(300.0));
+    }
 }

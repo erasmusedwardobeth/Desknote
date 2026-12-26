@@ -29,7 +29,7 @@ const byId = (a, b) => (a.id ?? 0) - (b.id ?? 0);
 const noteNode = (note) => ({
   id: nodeId('note', note.id), type: 'note', refId: note.id,
   name: note.title || 'Untitled', children: [],
-  meta: { pinned: !!note.pinned, completed: !!note.completed },
+  meta: { pinned: !!note.pinned, completed: !!note.completed, tags: note.tags || [] },
 });
 
 /**
@@ -70,7 +70,7 @@ export function filterTree(tree, query) {
   const needle = String(query || '').trim().toLowerCase();
   if (!needle) return tree;
   const walk = (node) => {
-    if (node.name.toLowerCase().includes(needle)) return node;
+    if (node.name.toLowerCase().includes(needle) || (node.meta.tags || []).some((tag) => tag.toLowerCase().includes(needle))) return node;
     const children = node.children.map(walk).filter(Boolean);
     return children.length ? { ...node, children } : null;
   };

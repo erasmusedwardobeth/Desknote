@@ -13,8 +13,14 @@ use serde::{Deserialize, Serialize};
 #[serde(rename_all = "camelCase")]
 pub struct Note {
     pub id: Option<i64>,
+    /// Platform-independent content presentation: sticky, paper, parchment, or task-list.
+    #[serde(default = "default_note_type")]
+    pub note_type: String,
     pub title: String,
     pub body: String,
+    /// User-defined category labels. Stored as JSON in SQLite and as an array in backups.
+    #[serde(default)]
+    pub tags: Vec<String>,
     /// Position and size on the workspace canvas.
     pub x: f64,
     pub y: f64,
@@ -43,7 +49,7 @@ pub struct Note {
     #[serde(default)]
     pub reminder_sent: bool,
     /// true = this pinned note FLOATS above other windows; false (default) = it sits
-    /// on the desktop layer, below your apps (see desktop_layer.rs).
+    /// below ordinary windows when the active desktop adapter supports it.
     #[serde(default)]
     pub always_on_top: bool,
     /// Position and size of the pinned desktop window.
@@ -58,6 +64,10 @@ pub struct Note {
     /// The workspace (canvas) this note lives in. None only for data older than workspaces.
     #[serde(default)]
     pub workspace_id: Option<i64>,
+}
+
+fn default_note_type() -> String {
+    "sticky".to_string()
 }
 
 /// A group (filled box) or frame (dashed outline) drawn on the canvas.

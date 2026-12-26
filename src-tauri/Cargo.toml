@@ -2,7 +2,7 @@
 name = "desknote"
 version = "0.1.0"
 description = "A local-first desktop focus and planning app with pinned notes and a freeform workspace"
-authors = ["Desknote"]
+authors = ["Erasmus"]
 edition = "2021"
 
 [lib]
@@ -23,7 +23,7 @@ chrono = { version = "0.4", default-features = false, features = ["clock"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 
-# Linux only: used by src/desktop_layer.rs to mark pinned notes as desktop-layer windows.
+# Linux only: used by src/desktop_integration/ for X11 and Wayland detection.
 # (The version must match the gtk version Tauri already uses.)
 [target.'cfg(target_os = "linux")'.dependencies]
 gtk = "0.18"
